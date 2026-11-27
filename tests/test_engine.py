@@ -62,6 +62,22 @@ class EngineTests(unittest.TestCase):
         with self.assertRaisesRegex(PolicyError, "defaults must be a table"):
             validate_policy({"defaults": "deny"})
 
+    def test_rejects_non_table_policy_metadata(self):
+        with self.assertRaisesRegex(PolicyError, "policy metadata must be a table"):
+            validate_policy({"policy": "v1"})
+
+    def test_rejects_non_string_policy_version(self):
+        with self.assertRaisesRegex(PolicyError, "policy.version must be a non-empty string"):
+            validate_policy({"policy": {"version": 1}})
+
+    def test_rejects_unhashable_default_decision(self):
+        with self.assertRaisesRegex(PolicyError, "invalid default decision"):
+            validate_policy({"defaults": {"decision": []}})
+
+    def test_rejects_non_string_rule_reason(self):
+        with self.assertRaisesRegex(PolicyError, "reason must be a string"):
+            validate_policy({"rules": [{"id": "bad", "effect": "deny", "reason": []}]})
+
 
 if __name__ == "__main__":
     unittest.main()
