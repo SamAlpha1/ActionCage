@@ -46,7 +46,22 @@ class EngineTests(unittest.TestCase):
         with self.assertRaisesRegex(PolicyError, "duplicate"):
             validate_policy(policy)
 
+    def test_rejects_non_table_rule_without_internal_type_error(self):
+        with self.assertRaisesRegex(PolicyError, "must be a table"):
+            validate_policy({"rules": ["not-a-table"]})
+
+    def test_rejects_non_integer_priority(self):
+        with self.assertRaisesRegex(PolicyError, "priority must be an integer"):
+            validate_policy({"rules": [{"id": "bad", "effect": "deny", "priority": "high"}]})
+
+    def test_rejects_non_string_regex_pattern(self):
+        with self.assertRaisesRegex(PolicyError, "patterns must be strings"):
+            validate_policy({"rules": [{"id": "bad", "effect": "deny", "argument_regex": {"url": 42}}]})
+
+    def test_rejects_non_table_defaults(self):
+        with self.assertRaisesRegex(PolicyError, "defaults must be a table"):
+            validate_policy({"defaults": "deny"})
+
 
 if __name__ == "__main__":
     unittest.main()
-
