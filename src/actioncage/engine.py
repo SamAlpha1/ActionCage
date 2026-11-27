@@ -40,22 +40,53 @@ def load_policy(path: str | Path) -> dict[str, Any]:
 
 
 def validate_policy(policy: Mapping[str, Any]) -> None:
+    if not isinstance(policy, Mapping):
+        raise PolicyError("policy must be an object")
+
     defaults = policy.get("defaults", {})
+    if not isinstance(defaults, Mapping):
+        raise PolicyError("defaults must be a table")
     default = defaults.get("decision", "review")
     if default not in VALID_EFFECTS:
         raise PolicyError(f"invalid default decision: {default!r}")
 
+    rules = policy.get("rules", [])
+    if not isinstance(rules, list):
+        raise PolicyError("rules must be an array of tables")
+
     seen: set[str] = set()
-    for index, rule in enumerate(policy.get("rules", [])):
+    for index, rule in enumerate(rules):
+        if not isinstance(rule, Mapping):
+            raise PolicyError(f"rules[{index}] must be a table")
         rule_id = rule.get("id")
         if not isinstance(rule_id, str) or not rule_id.strip():
             raise PolicyError(f"rules[{index}] requires a non-empty id")
         if rule_id in seen:
             raise PolicyError(f"duplicate rule id: {rule_id}")
         seen.add(rule_id)
+
         if rule.get("effect") not in VALID_EFFECTS:
             raise PolicyError(f"rule {rule_id!r} has invalid effect")
-        for path, pattern in rule.get("argument_regex", {}).items():
+        priority = rule.get("priority", 0)
+        if isinstance(priority, bool) or not isinstance(priority, int):
+            raise PolicyError(f"rule {rule_id!r} priority must be an integer")
+
+        tools = rule.get("tools", ["*"])
+        if not isinstance(tools, list) or not tools or not all(
+            isinstance(item, str) and item for item in tools
+        ):
+            raise PolicyError(f"rule {rule_id!r} tools must be a non-empty string array")
+
+        equals = rule.get("argument_equals", {})
+        if not isinstance(equals, Mapping):
+            raise PolicyError(f"rule {rule_id!r} argument_equals must be a table")
+
+        patterns = rule.get("argument_regex", {})
+        if not isinstance(patterns, Mapping):
+            raise PolicyError(f"rule {rule_id!r} argument_regex must be a table")
+        for path, pattern in patterns.items():
+            if not isinstance(path, str) or not isinstance(pattern, str):
+                raise PolicyError(f"rule {rule_id!r} regex paths and patterns must be strings")
             try:
                 re.compile(pattern)
             except re.error as exc:
@@ -98,6 +129,8 @@ def _matches(rule: Mapping[str, Any], call: Mapping[str, Any]) -> bool:
 def evaluate(policy: Mapping[str, Any], call: Mapping[str, Any]) -> Decision:
     """Evaluate a call. Highest priority wins; deny wins equal-priority ties."""
     validate_policy(policy)
+    if not isinstance(call, Mapping):
+        raise PolicyError("tool call must be an object")
     if not isinstance(call.get("tool"), str) or not call["tool"].strip():
         raise PolicyError("call requires a non-empty string field: tool")
     arguments = call.get("arguments", {})
@@ -109,7 +142,7 @@ def evaluate(policy: Mapping[str, Any], call: Mapping[str, Any]) -> Decision:
         rule = max(
             matches,
             key=lambda item: (
-                int(item.get("priority", 0)),
+                item.get("priority", 0),
                 EFFECT_WEIGHT[item["effect"]],
             ),
         )
@@ -130,4 +163,3 @@ def evaluate(policy: Mapping[str, Any], call: Mapping[str, Any]) -> Decision:
         call_sha256=_canonical_hash(call),
         policy_version=str(policy.get("policy", {}).get("version", "unversioned")),
     )
-
