@@ -43,11 +43,18 @@ def validate_policy(policy: Mapping[str, Any]) -> None:
     if not isinstance(policy, Mapping):
         raise PolicyError("policy must be an object")
 
+    metadata = policy.get("policy", {})
+    if not isinstance(metadata, Mapping):
+        raise PolicyError("policy metadata must be a table")
+    version = metadata.get("version", "unversioned")
+    if not isinstance(version, str) or not version.strip():
+        raise PolicyError("policy.version must be a non-empty string")
+
     defaults = policy.get("defaults", {})
     if not isinstance(defaults, Mapping):
         raise PolicyError("defaults must be a table")
     default = defaults.get("decision", "review")
-    if default not in VALID_EFFECTS:
+    if not isinstance(default, str) or default not in VALID_EFFECTS:
         raise PolicyError(f"invalid default decision: {default!r}")
 
     rules = policy.get("rules", [])
@@ -65,8 +72,12 @@ def validate_policy(policy: Mapping[str, Any]) -> None:
             raise PolicyError(f"duplicate rule id: {rule_id}")
         seen.add(rule_id)
 
-        if rule.get("effect") not in VALID_EFFECTS:
+        effect = rule.get("effect")
+        if not isinstance(effect, str) or effect not in VALID_EFFECTS:
             raise PolicyError(f"rule {rule_id!r} has invalid effect")
+        reason = rule.get("reason")
+        if reason is not None and not isinstance(reason, str):
+            raise PolicyError(f"rule {rule_id!r} reason must be a string")
         priority = rule.get("priority", 0)
         if isinstance(priority, bool) or not isinstance(priority, int):
             raise PolicyError(f"rule {rule_id!r} priority must be an integer")
