@@ -152,7 +152,10 @@ tools = ["shell"]
 
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "policy.toml"
-            path.write_text('[[rules]]\\nid = "bad"\\neffect = "maybe"\\n', encoding="utf-8")
+            path.write_text("""[[rules]]
+id = "bad"
+effect = "maybe"
+""", encoding="utf-8")
             errors = StringIO()
             with patch("sys.stderr", errors):
                 self.assertEqual(main(["validate", "--policy", str(path)]), 2)
