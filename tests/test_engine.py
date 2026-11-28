@@ -108,5 +108,56 @@ class CliInputTests(unittest.TestCase):
                 _read_call(str(path))
 
 
+class PolicyValidationCliTests(unittest.TestCase):
+    def test_validate_command_reports_policy_summary(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from io import StringIO
+        from unittest.mock import patch
+        from actioncage.cli import main
+
+        policy_text = """[policy]
+version = "release-7"
+
+[defaults]
+decision = "review"
+
+[[rules]]
+id = "deny-delete"
+effect = "deny"
+priority = 10
+tools = ["shell"]
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "policy.toml"
+            path.write_text(policy_text, encoding="utf-8")
+            output = StringIO()
+            with patch("sys.stdout", output):
+                self.assertEqual(main(["validate", "--policy", str(path), "--compact"]), 0)
+        self.assertEqual(json.loads(output.getvalue()), {
+            "valid": True,
+            "policy_version": "release-7",
+            "default_decision": "review",
+            "rule_count": 1,
+        })
+
+    def test_validate_command_rejects_invalid_policy_with_error_exit(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from io import StringIO
+        from unittest.mock import patch
+        from actioncage.cli import main
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "policy.toml"
+            path.write_text('[[rules]]\\nid = "bad"\\neffect = "maybe"\\n', encoding="utf-8")
+            errors = StringIO()
+            with patch("sys.stderr", errors):
+                self.assertEqual(main(["validate", "--policy", str(path)]), 2)
+        self.assertEqual(json.loads(errors.getvalue())["decision"], "error")
+
+
 if __name__ == "__main__":
     unittest.main()
