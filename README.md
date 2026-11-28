@@ -63,6 +63,16 @@ Use `--audit-log decisions.jsonl` to append tamper-evident call hashes to an ope
 
 ActionCage is a policy decision point, not a sandbox. The caller must refuse to execute denied actions and must route review decisions to a trusted approval mechanism. Keep the policy file read-only for the agent being governed.
 
+## Use with the SamAlpha1 agent-security toolkit
+
+ActionCage is the **runtime decision gate** in a complementary three-tool workflow:
+
+1. [ProvenanceLint](https://github.com/SamAlpha1/ProvenanceLint) checks instruction and MCP configuration integrity before an agent session.
+2. ActionCage evaluates each proposed tool call and returns allow, review, or deny.
+3. [SideEffectMap](https://github.com/SamAlpha1/SideEffectMap) measures filesystem changes made by a command or tool during controlled testing.
+
+These tools cover different boundaries: instruction supply chain, action authorization, and observed filesystem effects. None is a substitute for OS/container sandboxing or network egress controls.
+
 ## Development
 
 ```bash
