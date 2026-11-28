@@ -15,9 +15,26 @@ from .engine import PolicyError, evaluate, load_policy
 EXIT_CODES = {"allow": 0, "review": 3, "deny": 4}
 
 
+def _reject_json_constant(value: str) -> None:
+    raise PolicyError(f"non-standard JSON constant is not allowed: {value}")
+
+
+def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise PolicyError(f"duplicate JSON object key: {key}")
+        result[key] = value
+    return result
+
+
 def _read_call(path: str) -> dict[str, Any]:
     raw = sys.stdin.read() if path == "-" else Path(path).read_text(encoding="utf-8")
-    value = json.loads(raw)
+    value = json.loads(
+        raw,
+        parse_constant=_reject_json_constant,
+        object_pairs_hook=_unique_json_object,
+    )
     if not isinstance(value, dict):
         raise PolicyError("tool call JSON must be an object")
     return value
