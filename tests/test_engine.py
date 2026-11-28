@@ -162,5 +162,24 @@ effect = "maybe"
         self.assertEqual(json.loads(errors.getvalue())["decision"], "error")
 
 
+
+    def test_validate_command_reports_malformed_toml_without_traceback(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from io import StringIO
+        from unittest.mock import patch
+        from actioncage.cli import main
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "broken.toml"
+            path.write_text("[policy\\nversion = \"broken\"\\n", encoding="utf-8")
+            errors = StringIO()
+            with patch("sys.stderr", errors):
+                self.assertEqual(main(["validate", "--policy", str(path)]), 2)
+        payload = json.loads(errors.getvalue())
+        self.assertEqual(payload["decision"], "error")
+        self.assertIn("invalid TOML policy", payload["error"])
+
 if __name__ == "__main__":
     unittest.main()
