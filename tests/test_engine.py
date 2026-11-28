@@ -27,6 +27,13 @@ class EngineTests(unittest.TestCase):
         result = evaluate(POLICY, {"tool": "shell", "arguments": {"command": "pytest -q"}})
         self.assertEqual(result.decision, "allow")
 
+    def test_rejects_non_finite_and_non_json_call_values(self):
+        for value in (float("nan"), float("inf"), object()):
+            with self.subTest(value=type(value).__name__), self.assertRaisesRegex(
+                PolicyError, "finite JSON-compatible"
+            ):
+                evaluate(POLICY, {"tool": "example", "arguments": {"value": value}})
+
     def test_unmatched_call_requires_review_and_hash_is_stable(self):
         call = {"tool": "http", "arguments": {"url": "https://example.com"}}
         one = evaluate(POLICY, call)
