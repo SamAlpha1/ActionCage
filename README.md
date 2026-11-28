@@ -38,6 +38,17 @@ Exit codes are designed for automation: `0` allow, `3` review, `4` deny, `2` inv
 - Audit logs store hashes and decisions, not raw secrets.
 - TOML policies work in a repository, container, pre-tool hook, or CI job.
 
+## Validate a policy before deployment
+
+Run the policy parser and schema checks independently of any tool call:
+
+```bash
+actioncage validate --policy examples/policy.toml
+actioncage validate --policy examples/policy.toml --compact
+```
+
+The command exits `0` and prints the policy version, default decision, and rule count when valid. Invalid TOML or policy structure returns exit `2` with a machine-readable error on stderr. This is useful as a pre-commit or CI gate before an agent runtime loads a policy.
+
 ## Call format
 
 ```json
