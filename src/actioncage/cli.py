@@ -57,13 +57,26 @@ def build_parser() -> argparse.ArgumentParser:
     check.add_argument("--policy", required=True, help="TOML policy path")
     check.add_argument("--audit-log", help="append the decision as JSONL")
     check.add_argument("--compact", action="store_true")
+    validate = sub.add_parser("validate", help="validate a TOML policy without evaluating a tool call")
+    validate.add_argument("--policy", required=True, help="TOML policy path")
+    validate.add_argument("--compact", action="store_true")
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
-        decision = evaluate(load_policy(args.policy), _read_call(args.call))
+        policy = load_policy(args.policy)
+        if args.command == "validate":
+            summary = {
+                "valid": True,
+                "policy_version": str(policy.get("policy", {}).get("version", "unversioned")),
+                "default_decision": policy.get("defaults", {}).get("decision", "review"),
+                "rule_count": len(policy.get("rules", [])),
+            }
+            print(json.dumps(summary, indent=None if args.compact else 2, sort_keys=True))
+            return 0
+        decision = evaluate(policy, _read_call(args.call))
         output = decision.to_dict()
         if args.audit_log:
             _append_audit(args.audit_log, output)
