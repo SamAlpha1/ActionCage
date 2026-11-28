@@ -105,9 +105,16 @@ def validate_policy(policy: Mapping[str, Any]) -> None:
 
 
 def _canonical_hash(value: Mapping[str, Any]) -> str:
-    encoded = json.dumps(
-        value, sort_keys=True, separators=(",", ":"), ensure_ascii=False
-    ).encode("utf-8")
+    try:
+        encoded = json.dumps(
+            value,
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
+            allow_nan=False,
+        ).encode("utf-8")
+    except (TypeError, ValueError) as exc:
+        raise PolicyError("tool call must contain only finite JSON-compatible values") from exc
     return sha256(encoded).hexdigest()
 
 
