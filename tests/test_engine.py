@@ -79,5 +79,27 @@ class EngineTests(unittest.TestCase):
             validate_policy({"rules": [{"id": "bad", "effect": "deny", "reason": []}]})
 
 
+class CliInputTests(unittest.TestCase):
+    def test_rejects_non_standard_json_numbers(self):
+        import tempfile
+        from pathlib import Path
+        from actioncage.cli import _read_call
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "call.json"
+            path.write_text('{"tool":"shell","arguments":{"value":NaN}}', encoding="utf-8")
+            with self.assertRaisesRegex(PolicyError, "non-standard JSON constant"):
+                _read_call(str(path))
+
+    def test_rejects_duplicate_json_object_keys(self):
+        import tempfile
+        from pathlib import Path
+        from actioncage.cli import _read_call
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "call.json"
+            path.write_text('{"tool":"shell","tool":"http","arguments":{}}', encoding="utf-8")
+            with self.assertRaisesRegex(PolicyError, "duplicate JSON object key"):
+                _read_call(str(path))
+
+
 if __name__ == "__main__":
     unittest.main()
