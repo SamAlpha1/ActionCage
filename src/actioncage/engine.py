@@ -33,8 +33,11 @@ class Decision:
 
 
 def load_policy(path: str | Path) -> dict[str, Any]:
-    with Path(path).open("rb") as handle:
-        policy = tomllib.load(handle)
+    try:
+        with Path(path).open("rb") as handle:
+            policy = tomllib.load(handle)
+    except tomllib.TOMLDecodeError as exc:
+        raise PolicyError(f"invalid TOML policy: {exc}") from exc
     validate_policy(policy)
     return policy
 
